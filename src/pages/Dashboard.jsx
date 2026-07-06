@@ -4,9 +4,11 @@ import { useDashboard } from "@/hooks/useDashboard";
 import { Button } from "@/components/ui/button";
 import EmptyState from "@/components/common/EmptyState";
 
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { QuickActions } from "@/components/dashboard/QuickActions";
 import { CreditCard } from "@/components/dashboard/CreditCard";
 import { CreditCardSkeleton } from "@/components/dashboard/CreditCardSkeleton";
-import { QuickStats } from "@/components/dashboard/QuickStats";
+import { AcademicHealthCard } from "@/components/dashboard/AcademicHealthCard";
 import { CreditProgressCard } from "@/components/dashboard/CreditProgressCard";
 import { SemesterProgress } from "@/components/dashboard/SemesterProgress";
 import { CreditProgressPie } from "@/components/dashboard/CreditProgressPie";
@@ -14,12 +16,15 @@ import { CreditsPerSemesterBar } from "@/components/dashboard/CreditsPerSemester
 import { GPAChart } from "@/components/dashboard/GPAChart";
 import { BasketDistributionArea } from "@/components/dashboard/BasketDistributionArea";
 import { ChartSkeleton } from "@/components/dashboard/ChartSkeleton";
-import { RecentCourses } from "@/components/dashboard/RecentCourses";
+import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { PendingCredits } from "@/components/dashboard/PendingCredits";
-import { UpcomingPlannedCourses } from "@/components/dashboard/UpcomingPlannedCourses";
 import { ListCardSkeleton } from "@/components/dashboard/ListCardSkeleton";
 
 import { formatCGPA, formatCredits } from "@/utils/calculations";
+
+// Staggered entrance delay for each section — subtle, CSS-only, respects
+// prefers-reduced-motion (handled in globals.css).
+const fadeStyle = (index) => ({ animationDelay: `${index * 60}ms` });
 
 function DashboardContent() {
   const { data, isLoading, error, refresh } = useDashboard();
@@ -41,22 +46,22 @@ function DashboardContent() {
 
   if (isLoading || !data) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-8">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {Array.from({ length: 5 }).map((_, i) => (
             <CreditCardSkeleton key={i} />
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <ChartSkeleton />
-          <ChartSkeleton />
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <ChartSkeleton />
-          <ChartSkeleton />
-        </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <ListCardSkeleton />
+          <ChartSkeleton />
+          <ChartSkeleton />
+          <ChartSkeleton />
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <ChartSkeleton />
+          <ChartSkeleton />
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <ListCardSkeleton />
           <ListCardSkeleton />
         </div>
@@ -69,24 +74,31 @@ function DashboardContent() {
     cgpa,
     graduationProgress,
     charts,
-    recentCourses,
     pendingMandatoryCourses,
-    upcomingPlannedCourses,
+    academicHealth,
+    recentActivity,
     student,
   } = data;
 
-  const averageCreditsPerSemester =
-    charts.creditsPerSemester.length > 0
-      ? Math.round(
-          charts.creditsPerSemester.reduce((sum, s) => sum + s.credits, 0) /
-            charts.creditsPerSemester.length
-        )
+  // CGPA trend for the "Current Semester Credits" card trend indicator.
+  const cgpaDelta =
+    charts.cgpaTrend.length >= 2
+      ? charts.cgpaTrend[charts.cgpaTrend.length - 1].cgpa -
+        charts.cgpaTrend[charts.cgpaTrend.length - 2].cgpa
       : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      <div className="animate-fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" style={fadeStyle(0)}>
+        <DashboardHeader name={student?.name} />
+      </div>
+
+      <div className="animate-fade-up" style={fadeStyle(1)}>
+        <QuickActions />
+      </div>
+
       {/* Summary cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="animate-fade-up grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5" style={fadeStyle(2)}>
         <CreditCard
           label="Completed Credits"
           value={formatCredits(credits.completed)}
@@ -113,6 +125,14 @@ function DashboardContent() {
           value={formatCGPA(cgpa)}
           icon={Award}
           accent="ink"
+          trend={
+            cgpaDelta !== 0
+              ? {
+                  direction: cgpaDelta > 0 ? "up" : "down",
+                  label: `${cgpaDelta > 0 ? "+" : ""}${cgpaDelta.toFixed(2)} vs last sem`,
+                }
+              : undefined
+          }
           helperText="cumulative"
         />
         <CreditCard
@@ -125,16 +145,9 @@ function DashboardContent() {
         />
       </div>
 
-      {/* Quick stats */}
-      <QuickStats
-        student={student}
-        pendingMandatoryCount={pendingMandatoryCourses.length}
-        upcomingPlannedCount={upcomingPlannedCourses.length}
-        averageCreditsPerSemester={averageCreditsPerSemester}
-      />
-
-      {/* Credit progress + semester load */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* Health, credit progress, semester load */}
+      <div className="animate-fade-up grid grid-cols-1 gap-4 lg:grid-cols-3" style={fadeStyle(3)}>
+        <AcademicHealthCard health={academicHealth} />
         <CreditProgressCard
           completed={credits.completed}
           required={credits.required}
@@ -150,20 +163,19 @@ function DashboardContent() {
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="animate-fade-up grid grid-cols-1 gap-4 lg:grid-cols-2" style={fadeStyle(4)}>
         <CreditProgressPie data={charts.creditProgressPie} />
         <CreditsPerSemesterBar data={charts.creditsPerSemester} />
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="animate-fade-up grid grid-cols-1 gap-4 lg:grid-cols-2" style={fadeStyle(5)}>
         <GPAChart data={charts.cgpaTrend} />
         <BasketDistributionArea data={charts.basketDistribution} />
       </div>
 
-      {/* Lists */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <RecentCourses courses={recentCourses} />
+      {/* Activity + pending */}
+      <div className="animate-fade-up grid grid-cols-1 gap-4 lg:grid-cols-2" style={fadeStyle(6)}>
+        <RecentActivity activity={recentActivity} />
         <PendingCredits courses={pendingMandatoryCourses} />
-        <UpcomingPlannedCourses courses={upcomingPlannedCourses} />
       </div>
     </div>
   );

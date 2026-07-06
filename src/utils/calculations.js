@@ -193,6 +193,74 @@ export function filterBasketCourseRows(rows = [], { basketFilter = "All", search
   });
 }
 
+/**
+ * Derives a single "Academic Health" verdict from CGPA trend direction and
+ * semester pace vs. the graduation timeline — turns several charts into one
+ * actionable signal instead of making the student cross-reference three.
+ */
+export function computeAcademicHealth({ cgpaTrend = [], creditsPerSemester = [], graduationProgress = 0 }) {
+  const reasons = [];
+
+  // Trend: compare the last two recorded semesters' CGPA.
+  let trendDirection = "stable";
+  if (cgpaTrend.length >= 2) {
+    const last = cgpaTrend[cgpaTrend.length - 1].cgpa;
+    const prev = cgpaTrend[cgpaTrend.length - 2].cgpa;
+    if (last > prev + 0.05) trendDirection = "up";
+    else if (last < prev - 0.05) trendDirection = "down";
+  }
+
+  // Pace: average completed credits/semester vs. a typical 20-credit pace.
+  const completedSemesters = creditsPerSemester.slice(0, -1); // exclude in-progress semester
+  const avgPace =
+    completedSemesters.length > 0
+      ? completedSemesters.reduce((sum, s) => sum + s.credits, 0) / completedSemesters.length
+      : 0;
+  const onPace = avgPace >= 15;
+
+  if (trendDirection === "up") reasons.push("CGPA trending upward");
+  if (trendDirection === "down") reasons.push("CGPA dipped last semester");
+  reasons.push(onPace ? "Credit pace is on track for graduation" : "Credit pace is below typical requirement");
+
+  let status = "On Track";
+  let score = 80;
+  if (trendDirection === "down" && !onPace) {
+    status = "Needs Attention";
+    score = 45;
+  } else if (trendDirection === "down" || !onPace) {
+    status = "Monitor";
+    score = 65;
+  } else if (trendDirection === "up" && graduationProgress >= 50) {
+    status = "Excellent";
+    score = 92;
+  }
+
+  return { status, score, trendDirection, onPace, reasons };
+}
+
+/**
+ * Builds a unified activity timeline from data already on the dashboard
+ * (recent completions + upcoming plans) rather than a separate mock feed.
+ */
+export function buildRecentActivity({ recentCourses = [], upcomingPlannedCourses = [] }) {
+  const completedEvents = recentCourses.map((course) => ({
+    id: `completed-${course.id}`,
+    type: "completed",
+    title: `Completed ${course.name}`,
+    subtitle: `${course.code} · ${course.semester} · Grade ${course.grade}`,
+  }));
+
+  const plannedEvents = upcomingPlannedCourses.map((course) => ({
+    id: `planned-${course.id}`,
+    type: "planned",
+    title: `Added ${course.name} to planner`,
+    subtitle: `${course.code} · ${course.semester}`,
+  }));
+
+  // Most recent completions first, then what's planned next.
+  return [...completedEvents, ...plannedEvents];
+}
+
 export function deriveDashboardViewModel(raw) {
   if (!raw) return null;
 
@@ -217,5 +285,10 @@ export function deriveDashboardViewModel(raw) {
     recentCourses: raw.recentCourses ?? [],
     pendingMandatoryCourses: raw.pendingMandatoryCourses ?? [],
     upcomingPlannedCourses: raw.upcomingPlannedCourses ?? [],
+    academicHealth: computeAcademicHealth({ cgpaTrend, creditsPerSemester, graduationProgress }),
+    recentActivity: buildRecentActivity({
+      recentCourses: raw.recentCourses ?? [],
+      upcomingPlannedCourses: raw.upcomingPlannedCourses ?? [],
+    }),
   };
 }

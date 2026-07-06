@@ -5,6 +5,12 @@ export const AuthContext = createContext(undefined);
 
 const TOKEN_KEY = "smarttrack_token";
 const USER_KEY = "smarttrack_user";
+const user = {
+  id: 1,
+  name: "Demo User",
+  email: "demo@example.com",
+};
+isAuthenticated: true
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);

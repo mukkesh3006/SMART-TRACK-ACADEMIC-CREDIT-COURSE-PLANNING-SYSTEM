@@ -1,3 +1,4 @@
+import { TrendingUp, TrendingDown } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/utils/cn";
 
@@ -11,10 +12,20 @@ const ACCENT_STYLES = {
 /**
  * Single metric card (Completed Credits, CGPA, Graduation Progress, etc).
  * Purely presentational — receives already-computed values as props.
+ * `trend` is optional: { direction: "up" | "down", label: string }.
  */
-export function CreditCard({ label, value, suffix, icon: Icon, accent = "ink", helperText }) {
+export function CreditCard({
+  label,
+  value,
+  suffix,
+  icon: Icon,
+  accent = "ink",
+  helperText,
+  trend,
+  className,
+}) {
   return (
-    <Card>
+    <Card className={cn("transition-shadow hover:shadow-md", className)}>
       <CardContent className="flex items-start justify-between gap-3 p-5">
         <div className="space-y-1.5">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-light">
@@ -24,7 +35,23 @@ export function CreditCard({ label, value, suffix, icon: Icon, accent = "ink", h
             {value}
             {suffix && <span className="ml-1 text-base font-medium text-slate">{suffix}</span>}
           </p>
-          {helperText && <p className="text-xs text-slate">{helperText}</p>}
+          {trend ? (
+            <p
+              className={cn(
+                "flex items-center gap-1 text-xs font-medium",
+                trend.direction === "up" ? "text-verified" : "text-flag"
+              )}
+            >
+              {trend.direction === "up" ? (
+                <TrendingUp className="h-3 w-3" strokeWidth={2.5} />
+              ) : (
+                <TrendingDown className="h-3 w-3" strokeWidth={2.5} />
+              )}
+              {trend.label}
+            </p>
+          ) : (
+            helperText && <p className="text-xs text-slate">{helperText}</p>
+          )}
         </div>
         {Icon && (
           <span
